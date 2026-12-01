@@ -89,7 +89,7 @@ Client-side Markdown studio with an optional Cloudflare Workers share API. The S
 ### Agent-native (same rules as the SPA)
 - **MCP** — [`POST /mcp`](https://api.mdviewer.zamdev.dev/mcp) JSON-RPC tools (`upload_share`, `get_share`, …); brand icon on the API origin
 - **llms.txt** — [`/llms.txt`](https://mdviewer.zamdev.dev/llms.txt) · [`/llms-full.txt`](https://mdviewer.zamdev.dev/llms-full.txt) (SPA + Worker)
-- Agents are **not** privileged: mutate needs `manageToken`; view-protected GET needs `viewPassword`
+- Agents are **not** privileged: mutate needs the manage token (set once via MCP client header, or per call); view-protected GET needs `viewPassword`
 - Prefer `/llms.txt` → `/llms-full.txt` before calling tools
 
 ### Security

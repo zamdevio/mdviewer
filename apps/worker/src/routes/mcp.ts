@@ -1,7 +1,11 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Env } from "../env";
 import { checkFairUse } from "../lib/fair-use";
-import { hashPassword, verifyPassword } from "../lib/password";
+import {
+  hashPassword,
+  readManageToken,
+  verifyPassword,
+} from "../lib/password";
 import {
   deleteSharePrefix,
   putShare,
@@ -36,6 +40,23 @@ type JsonRpcRequest = {
 
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
 
+const MANAGE_TOKEN_HINT =
+  "Set the manage token once in your MCP client server config: " +
+  '"headers": { "Authorization": "Bearer <manageToken>" } ' +
+  "(or X-Share-Manage-Token). Get it from the MDViewer SPA → Settings → Manage token. " +
+  "A per-call 'manageToken' argument also works.";
+
+const MANAGE_TOOLS = new Set(["upload_share", "update_share", "delete_share"]);
+
+/** Per-call argument wins; the header lets agents configure the secret once. */
+export function resolveMcpManageToken(
+  args: Record<string, unknown>,
+  request: Request,
+): string {
+  const fromArg = String(args.manageToken || "");
+  return fromArg || readManageToken(request) || "";
+}
+
 const TOOLS = [
   {
     name: "get_share",
@@ -67,45 +88,59 @@ const TOOLS = [
   {
     name: "upload_share",
     description:
-      "Create a share (fair-use limited). Requires manageToken. Optional viewPassword + viewProtected / TTL.",
+      "Create a share (fair-use limited). Requires a manage token (per-call argument or MCP client header). Optional viewPassword + viewProtected / TTL.",
     inputSchema: {
       type: "object",
       properties: {
         content: { type: "string" },
-        manageToken: { type: "string" },
+        manageToken: {
+          type: "string",
+          description:
+            "Optional if your MCP client sends Authorization: Bearer <manageToken> (or X-Share-Manage-Token) as a server header.",
+        },
         viewPassword: { type: "string" },
         ttlSeconds: { type: "number" },
         viewProtected: { type: "boolean" },
         filename: { type: "string" },
         type: { type: "string", enum: ["file", "project"] },
       },
-      required: ["content", "manageToken"],
+      required: ["content"],
     },
   },
   {
     name: "update_share",
-    description: "Replace share content; keeps expiresAt. Requires manageToken.",
+    description:
+      "Replace share content; keeps expiresAt. Requires a manage token (per-call argument or MCP client header).",
     inputSchema: {
       type: "object",
       properties: {
         id: { type: "string" },
         content: { type: "string" },
-        manageToken: { type: "string" },
+        manageToken: {
+          type: "string",
+          description:
+            "Optional if your MCP client sends Authorization: Bearer <manageToken> (or X-Share-Manage-Token) as a server header.",
+        },
         filename: { type: "string" },
       },
-      required: ["id", "content", "manageToken"],
+      required: ["id", "content"],
     },
   },
   {
     name: "delete_share",
-    description: "Wipe shares/{id}/ prefix. Requires manageToken.",
+    description:
+      "Wipe shares/{id}/ prefix. Requires a manage token (per-call argument or MCP client header).",
     inputSchema: {
       type: "object",
       properties: {
         id: { type: "string" },
-        manageToken: { type: "string" },
+        manageToken: {
+          type: "string",
+          description:
+            "Optional if your MCP client sends Authorization: Bearer <manageToken> (or X-Share-Manage-Token) as a server header.",
+        },
       },
-      required: ["id", "manageToken"],
+      required: ["id"],
     },
   },
 ] as const;
@@ -180,9 +215,11 @@ async function callTool(
         );
       }
       const content = String(args.content ?? "");
-      const manageToken = String(args.manageToken || "");
+      const manageToken = resolveMcpManageToken(args, request);
       if (!content) return toolText("content required", true);
-      if (!manageToken) return toolText("manageToken required", true);
+      if (!manageToken) {
+        return toolText(`manageToken required. ${MANAGE_TOKEN_HINT}`, true);
+      }
       const size = new Blob([content]).size;
       if (size > MAX_FILE_SIZE) return toolText("Content exceeds 5MB", true);
       const id = generateId();
@@ -244,17 +281,21 @@ async function callTool(
     }
     case "update_share": {
       const id = String(args.id || "");
-      const manageToken = String(args.manageToken || "");
+      const manageToken = resolveMcpManageToken(args, request);
       const content = String(args.content ?? "");
-      if (!id || !manageToken || !content) {
-        return toolText("id, manageToken, and content required", true);
+      if (!id || !content) return toolText("id and content required", true);
+      if (!manageToken) {
+        return toolText(`manageToken required. ${MANAGE_TOKEN_HINT}`, true);
       }
       const meta = await readMetadata(env.R2_BUCKET, id);
       if (!meta || isExpired(meta.expiresAt)) {
         return toolText("Not found or expired", true);
       }
       if (!(await verifyPassword(manageToken, meta.manageTokenHash))) {
-        return toolText("Unauthorized", true);
+        return toolText(
+          `Unauthorized: invalid manage token. ${MANAGE_TOKEN_HINT}`,
+          true,
+        );
       }
       const size = new Blob([content]).size;
       if (size > MAX_FILE_SIZE) return toolText("Content exceeds 5MB", true);
@@ -273,14 +314,18 @@ async function callTool(
     }
     case "delete_share": {
       const id = String(args.id || "");
-      const manageToken = String(args.manageToken || "");
-      if (!id || !manageToken) {
-        return toolText("id and manageToken required", true);
+      const manageToken = resolveMcpManageToken(args, request);
+      if (!id) return toolText("id required", true);
+      if (!manageToken) {
+        return toolText(`manageToken required. ${MANAGE_TOKEN_HINT}`, true);
       }
       const meta = await readMetadata(env.R2_BUCKET, id);
       if (!meta) return toolText("Not found", true);
       if (!(await verifyPassword(manageToken, meta.manageTokenHash))) {
-        return toolText("Unauthorized", true);
+        return toolText(
+          `Unauthorized: invalid manage token. ${MANAGE_TOKEN_HINT}`,
+          true,
+        );
       }
       await deleteSharePrefix(env.R2_BUCKET, id);
       return toolText(JSON.stringify({ ok: true, id }));
@@ -331,6 +376,8 @@ app.post("/mcp", async (c) => {
       rpcResult(id, {
         protocolVersion,
         capabilities: { tools: {} },
+        instructions:
+          "MDViewer share tools use a creator manage token. If your MCP client supports server headers, set Authorization: Bearer <manageToken> once in its config instead of passing manageToken on every call (X-Share-Manage-Token also works). Get it from the MDViewer SPA → Settings → Manage token. Never use the view password for manage operations.",
         serverInfo: {
           name: "mdviewer",
           title: "MDViewer",
@@ -364,9 +411,12 @@ app.post("/mcp", async (c) => {
     if (!name) {
       return c.json(rpcError(id, -32602, "Tool name required"), 400);
     }
+    const callArgs = MANAGE_TOOLS.has(name)
+      ? { ...args, manageToken: resolveMcpManageToken(args, c.req.raw) }
+      : args;
     const result = await callTool(
       name,
-      args,
+      callArgs,
       c.env,
       frontendOrigin,
       fairUseRequest,
@@ -390,6 +440,11 @@ app.get("/mcp", (c) => {
     icons,
     favicon: `${apiOrigin}/favicon.svg`,
     docs: "/llms-full.txt",
+    manageToken: {
+      header: "Authorization: Bearer <manageToken> (or X-Share-Manage-Token)",
+      perCallArgument: "manageToken",
+      source: "MDViewer SPA → Settings → Manage token",
+    },
   });
 });
 

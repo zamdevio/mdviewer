@@ -67,7 +67,7 @@ Same share rules as the SPA — no privileged agent path.
 | MCP | Worker `POST /mcp` (tools: `upload_share`, `get_share`, `get_share_meta`, `update_share`, `delete_share`) |
 | Discovery | `GET /mcp` |
 
-Mutating MCP tools take `manageToken`; view-protected `get_share` takes `viewPassword`. Prefer reading `/llms.txt` then `/llms-full.txt` before calling tools. Details: [`api.md`](./api.md).
+Mutating MCP tools take a manage token: set `Authorization: Bearer <manageToken>` once in your MCP client's server headers, or pass `manageToken` per call (`X-Share-Manage-Token` also works). Get it from Settings → Manage token. If the token is missing or wrong, the tool error tells the agent how to guide you there. View-protected `get_share` takes `viewPassword` — never the manage token. Prefer reading `/llms.txt` then `/llms-full.txt` before calling tools. Details: [`api.md`](./api.md).
 
 ## Files: grid vs tree
 

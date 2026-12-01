@@ -13,7 +13,7 @@ Share ids are **32-char lowercase hex** (128-bit). SPA, curl, and MCP use the **
 
 | Concern | Header |
 |---------|--------|
-| Manage (upload / PUT / PATCH / DELETE / rotate) | `Authorization: Bearer <manageToken>` (preferred) or `X-Share-Manage-Token` |
+| Manage (upload / PUT / PATCH / DELETE / rotate / MCP) | `Authorization: Bearer <manageToken>` (preferred) or `X-Share-Manage-Token` |
 | View (GET when `viewProtected`) | `X-Share-Password` **only** |
 
 Do **not** use the view password as an admin secret.
@@ -40,7 +40,24 @@ CORS / share URLs use `ALLOWED_ORIGINS` on the Worker (include `Authorization` +
 
 ### MCP tools
 
-`get_share`, `get_share_meta`, `upload_share`, `update_share`, `delete_share` — mutating tools take **`manageToken`**; `get_share` takes **`viewPassword`** when protected. Fair-use is stricter for MCP (`X-MDViewer-Client: mcp`).
+`get_share`, `get_share_meta`, `upload_share`, `update_share`, `delete_share` — mutating tools take a **manage token**, supplied once via MCP client headers or per call as `manageToken`; `get_share` takes **`viewPassword`** when protected. Fair-use is stricter for MCP (`X-MDViewer-Client: mcp`).
+
+#### MCP manage token (set once)
+
+Configure the token once in the MCP client's server config so the agent doesn't repeat it on every call (shape varies by client):
+
+```json
+{
+  "mcpServers": {
+    "mdviewer": {
+      "url": "https://api.mdviewer.zamdev.dev/mcp",
+      "headers": { "Authorization": "Bearer <manageToken>" }
+    }
+  }
+}
+```
+
+`X-Share-Manage-Token: <manageToken>` also works. Get the token from the SPA → Settings → Manage token (`#token`). A per-call `manageToken` argument stays supported (and wins) as an escape hatch for clients that disallow custom headers. `initialize.instructions`, tool schemas, `GET /mcp` discovery, and missing/invalid-token errors all carry setup guidance. View passwords are never accepted as manage tokens.
 
 ### Create / manage headers
 

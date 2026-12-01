@@ -9,7 +9,7 @@
   - `GET /share/:id/meta` — anon meta (no hashes)
   - `PUT|PATCH|DELETE /share/:id` — **Bearer / X-Share-Manage-Token** only
   - `POST /share/rotate-manage` — bulk re-key `manageTokenHash` (hash once, parallel meta, cap from config); partial `{ updated, failed }` with `not_found` / `expired` / `unauthorized` — SPA results UI in [`web.md`](web.md)
-  - `POST /mcp` — MCP JSON-RPC tools (same share store; manageToken for mutate/upload); `initialize.serverInfo.icons` (PNG data URI + `/favicon.png` + SVG)
+  - `POST /mcp` — MCP JSON-RPC tools (same share store; manage token via client header or per-call argument); `initialize.instructions` teaches setup; `initialize.serverInfo.icons` (PNG data URI + `/favicon.png` + SVG)
   - `GET /favicon.svg`, `GET /favicon.png` — brand for MCP / browsers
   - `GET /llms.txt`, `GET /llms-full.txt` — agent briefs
   - `GET /health`, `GET /compatibility` (`protocol: 3`, features + `ttl` + `limits`; product `name: "mdviewer"`)

@@ -32,6 +32,7 @@ const CompatibilitySchema = z.object({
     viewProtected: z.boolean(),
     fairUseFingerprint: z.boolean(),
     mcp: z.boolean(),
+    mcpManageTokenHeader: z.boolean(),
     llmsTxt: z.boolean(),
   }),
   ttl: z.object({
@@ -118,7 +119,12 @@ app.openapi(compatibilityRoute, (c) => {
           description:
             "Bulk rotate manageTokenHash (Bearer old token; body newManageToken)",
         },
-        { method: "POST", path: "/mcp", description: "MCP JSON-RPC tools" },
+        {
+          method: "POST",
+          path: "/mcp",
+          description:
+            "MCP JSON-RPC tools (manage token via client header or per-call argument)",
+        },
         {
           method: "GET",
           path: "/favicon.svg",
@@ -136,6 +142,7 @@ app.openapi(compatibilityRoute, (c) => {
         viewProtected: true,
         fairUseFingerprint: true,
         mcp: true,
+        mcpManageTokenHeader: true,
         llmsTxt: true,
       },
       ttl: {

@@ -14,7 +14,7 @@
 |------------|-----------|-----|
 | View link | Share id in URL | Anyone with the link |
 | View-protect | Optional disposable **view password** → `X-Share-Password` on GET | Readers the creator trusts |
-| Manage | **Manage token** → `Authorization: Bearer` (preferred) or `X-Share-Manage-Token` | Creator device / SPA Settings `#token` / MCP client |
+| Manage | **Manage token** → `Authorization: Bearer` (preferred) or `X-Share-Manage-Token`; MCP clients set it once as a server header or pass `manageToken` per call | Creator device / SPA Settings `#token` / MCP client |
 
 Mutate/delete/upload/rotate **never** accept the view password as admin.
 
@@ -48,7 +48,8 @@ Upload / manage headers: `Authorization: Bearer <manageToken>` or `X-Share-Manag
 
 `get_share`, `get_share_meta`, `upload_share`, `update_share`, `delete_share`
 
-- `upload_share` / `update_share` / `delete_share` require **`manageToken`**
+- `upload_share` / `update_share` / `delete_share` require a **manage token**: set `Authorization: Bearer <manageToken>` (or `X-Share-Manage-Token`) once in your MCP client's server headers, or pass `manageToken` per call (argument wins)
+- `initialize.instructions`, tool schemas, `GET /mcp`, and missing/invalid-token errors tell agents how to get/set it (SPA → Settings → Manage token). Ask the human for that secret; never substitute the view password.
 - `get_share` uses **`viewPassword`** only when `viewProtected` (alias `password` deprecated)
 - Fair-use is stricter for MCP (`X-MDViewer-Client: mcp`)
 

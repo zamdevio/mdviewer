@@ -26,7 +26,7 @@ Use path form only: SPA `https://mdviewer.zamdev.dev/share/<id>`, Worker raw `ht
 
 ## Auth (do not conflate)
 
-- **Manage token** — creator secret; required for upload / mutate / delete / rotate. Prefer `Authorization: Bearer`. Never put in the public URL.
+- **Manage token** — creator secret; required for upload / mutate / delete / rotate. Prefer `Authorization: Bearer`; MCP clients can set it once as a server header (or pass `manageToken` per call). Never put in the public URL.
 - **View password** — optional disposable per-share secret for GET when `viewProtected`. Header `X-Share-Password` only. Never use as admin.
 
 ## Optional
